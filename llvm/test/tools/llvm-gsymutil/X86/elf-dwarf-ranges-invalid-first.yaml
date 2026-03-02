@@ -1,0 +1,73 @@
+## Test that a DW_TAG_subprogram with DW_AT_ranges keeps processing later valid
+## ranges even if an earlier range is invalid.
+
+# RUN: yaml2obj %s -o %t
+# RUN: llvm-gsymutil --convert %t -o %t.gsym 2>&1 | FileCheck %s --check-prefix=CONVERT
+# RUN: llvm-gsymutil --address=0xffffffff8220012f %t.gsym 2>&1 | FileCheck %s --check-prefix=LOOKUP
+# RUN: llvm-gsymutil %t.gsym 2>&1 | FileCheck %s --check-prefix=DUMP
+
+# CONVERT: Loaded 1 functions from DWARF.
+
+# LOOKUP: Looking up addresses in "{{.*\.yaml\.tmp\.gsym}}":
+# LOOKUP: 0xffffffff8220012f: kfunc
+
+# DUMP:      FunctionInfo {{.*}} [0xffffffff82200120 - 0xffffffff82200140) "kfunc"
+
+--- !ELF
+FileHeader:
+  Class:           ELFCLASS64
+  Data:            ELFDATA2LSB
+  Type:            ET_EXEC
+  Machine:         EM_X86_64
+Sections:
+  - Name:            .text
+    Type:            SHT_PROGBITS
+    Flags:           [ SHF_ALLOC, SHF_EXECINSTR ]
+    Address:         0xffffffff82200000
+    AddressAlign:    0x0000000000000010
+    Size:            0x0000000000000400
+DWARF:
+  debug_abbrev:
+    - ID:              0
+      Table:
+        - Code:            0x1
+          Tag:             DW_TAG_compile_unit
+          Children:        DW_CHILDREN_yes
+          Attributes:
+            - Attribute:       DW_AT_name
+              Form:            DW_FORM_string
+            - Attribute:       DW_AT_language
+              Form:            DW_FORM_udata
+        - Code:            0x2
+          Tag:             DW_TAG_subprogram
+          Children:        DW_CHILDREN_no
+          Attributes:
+            - Attribute:       DW_AT_name
+              Form:            DW_FORM_string
+            - Attribute:       DW_AT_ranges
+              Form:            DW_FORM_sec_offset
+  debug_info:
+    - Version:         4
+      AbbrevTableID:   0
+      AddrSize:        8
+      Entries:
+        - AbbrCode:        0x1
+          Values:
+            - CStr:            ranges.yaml
+            - Value:           0x4
+        - AbbrCode:        0x2
+          Values:
+            - CStr:            kfunc
+            - Value:           0x0
+        - AbbrCode:        0x0
+  debug_ranges:
+    - Offset:          0x00000000
+      AddrSize:        0x08
+      Entries:
+        - LowOffset:       0x0000000000000000
+          HighOffset:      0x0000000000000010
+        - LowOffset:       0xffffffff82200120
+          HighOffset:      0xffffffff82200140
+        - LowOffset:       0x0000000000000000
+          HighOffset:      0x0000000000000000
+...

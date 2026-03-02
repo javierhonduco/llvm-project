@@ -516,9 +516,9 @@ void DwarfTransformer::handleDie(OutputAggregator &Out, CUInfo &CUI,
       // has been remove. Other linkers have been known to set the one or both
       // PC values to a UINT32_MAX for 4 byte addresses and UINT64_MAX for 8
       // byte addresses to indicate the function isn't valid. The check below
-      // tries to watch for these cases and abort if it runs into them.
+      // tries to watch for these cases and skip any invalid ranges.
       if (Range.LowPC >= Range.HighPC || CUI.isHighestAddress(Range.LowPC))
-        break;
+        continue;
 
       // Many linkers can't remove DWARF and might set the LowPC to zero. Since
       // high PC can be an offset from the low PC in more recent DWARF versions
@@ -543,7 +543,7 @@ void DwarfTransformer::handleDie(OutputAggregator &Out, CUInfo &CUI,
                        });
           }
         }
-        break;
+        continue;
       }
 
       FunctionInfo FI;
